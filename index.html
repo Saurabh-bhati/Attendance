@@ -55,15 +55,16 @@ th,td{padding:10px 14px;border-bottom:1px solid #edf0f3;text-align:left;white-sp
 th{position:sticky;top:0;background:#f7f9fb;z-index:1;font-size:11px;text-transform:uppercase;color:#657281}
 
 /* Custom Colors for All Status Abbreviations */
-.status-P{color:#18753b;font-weight:700}    /* Day Present - Green */
-.status-N{color:#1565c0;font-weight:700}    /* Night Present - Blue */
-.status-HD{color:#e65100;font-weight:700}   /* Half Day - Orange */
-.status-HN{color:#0288d1;font-weight:700}   /* Half Night - Light Blue */
-.status-H{color:#6a1b9a;font-weight:700}    /* Holiday - Purple */
-.status-L{color:#e2a400;font-weight:700}    /* Leave - Yellow */
-.status-A{color:#d32f2f;font-weight:700}    /* Absent/Weekoff - Red */
-.status-HP{color:#2e7d32;font-weight:700}   /* Day Holiday Present - Dark Green */
-.status-NHP{color:#1a237e;font-weight:700}  /* Night Holiday Present - Dark Blue */
+.status-P{color:#18753b;font-weight:700}      /* Day Present - Green */
+.status-N{color:#1565c0;font-weight:700}      /* Night Present - Blue */
+.status-HD{color:#e65100;font-weight:700}     /* Half Day - Orange */
+.status-HN{color:#0288d1;font-weight:700}     /* Half Night - Light Blue */
+.status-H{color:#6a1b9a;font-weight:700}      /* Holiday - Purple */
+.status-L{color:#e2a400;font-weight:700}      /* Leave - Yellow */
+.status-A{color:#d32f2f;font-weight:700}      /* Absent/Weekoff - Red */
+.status-HP{color:#2e7d32;font-weight:700}     /* Day Holiday Present - Dark Green */
+.status-NHP{color:#1a237e;font-weight:700}    /* Night Holiday Present - Dark Blue */
+.status-BLANK{color:#9aa5b1;font-weight:700}  /* Upcoming Blank Date - Grey */
 
 @media (max-width: 900px) {
   .offroll-view-kpis{grid-template-columns:repeat(3,1fr)}
@@ -248,7 +249,16 @@ function parseSheetDate(dateStr) {
 
   if (month === undefined || isNaN(day)) return null;
 
-  let year = new Date().getFullYear();
+  let now = new Date();
+  let year = now.getFullYear();
+
+  // Year boundary handling (e.g., if today is Jan and sheet has Dec dates from last year)
+  if (now.getMonth() === 0 && month === 11) {
+    year = year - 1;
+  } else if (now.getMonth() === 11 && month === 0) {
+    year = year + 1;
+  }
+
   return new Date(year, month, day, 12, 0, 0);
 }
 
@@ -414,6 +424,10 @@ function renderSelectedMonthAttendance() {
 
   let [targetYear, targetMonth] = selectedKey.split("-").map(Number);
 
+  // Set today's date at end of day (23:59:59) so today & past dates are included, future dates are excluded
+  let todayEnd = new Date();
+  todayEnd.setHours(23, 59, 59, 999);
+
   let tbodyHtml = "";
   let totalDays = 0, pCount = 0, nCount = 0, hdCount = 0, hnCount = 0, hCount = 0, lCount = 0, aCount = 0, hpCount = 0, nhpCount = 0;
 
@@ -435,8 +449,19 @@ function renderSelectedMonthAttendance() {
     if(itemCycleMonth === targetMonth && itemCycleYear === targetYear) {
       let statusVal = currentMatchedRow[item.colIndex] ? String(currentMatchedRow[item.colIndex]).trim() : "";
       let upperStatus = statusVal.toUpperCase();
+      let isFutureDate = d > todayEnd;
 
-      if(!statusVal) {
+      // Agar date upcoming (future) hai aur cell blank hai, to Blank (-) dikhaye aur count na kare
+      if (!statusVal && isFutureDate) {
+        tbodyHtml += `<tr>
+          <td><b>${item.cleanDateStr}</b></td>
+          <td class="status-BLANK">-</td>
+        </tr>`;
+        return; // Agli date par jayein
+      }
+
+      // Agar date aaj ki ya purani (back dated) hai aur blank hai, to "A" mark kare
+      if (!statusVal) {
         upperStatus = "A";
         statusVal = "A";
       }
